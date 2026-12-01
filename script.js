@@ -1,188 +1,87 @@
-async function loadProfile() {
+const csvText = await response.text();
 
-    const params = new URLSearchParams(window.location.search);
-    const staffId = params.get("id");
+function parseCSV(text) {
 
-    const content = document.getElementById("content");
+    const rows = [];
+    let row = [];
+    let value = "";
+    let inQuotes = false;
 
-    if (!staffId) {
+    for (let i = 0; i < text.length; i++) {
 
-        content.innerHTML = `
-            <img class="logo" id="logo" alt="UniMAC Logo">
+        const char = text[i];
+        const next = text[i + 1];
 
-            <h2>UniMAC Staff Digital Verification System</h2>
+        if (char === '"') {
 
-            <p>
-                Please scan a UniMAC Staff ID Card QR Code to verify a staff member.
-            </p>
-        `;
-
-        document.getElementById("logo").src =
-            "UniMAC_Images/unimac-logo.png";
-
-        return;
-    }
-
-    try {
-
-        const response = await fetch(
-            "staff_database.csv?v=" + Date.now()
-        );
-
-        if (!response.ok) {
-            throw new Error("Unable to load staff database.");
-        }
-
-        const csvText = await response.text();
-
-        const rows = csvText.trim().split(/\r?\n/);
-
-        for (let i = 1; i < rows.length; i++) {
-
-            const cols =
-                rows[i].match(/(".*?"|[^",]+)(?=\s*,|\s*$)/g);
-
-            if (!cols || cols.length < 10) {
-                continue;
+            if (inQuotes && next === '"') {
+                value += '"';
+                i++;
+            }
+            else {
+                inQuotes = !inQuotes;
             }
 
-            const clean = (value) =>
-                value.replace(/^"|"$/g, "").trim();
+        } else if (char === ',' && !inQuotes) {
 
-            const id = clean(cols[0]);
+            row.push(value);
+            value = "";
 
-            if (id === staffId.trim()) {
+        } else if (
+            (char === '\n' || char === '\r') &&
+            !inQuotes
+        ) {
 
-                const fullName = clean(cols[1]);
-                const photoPath = clean(cols[2]);
-                const institute = clean(cols[4]);
-                const campus = clean(cols[5]);
-                const department = clean(cols[6]);
-                const designation = clean(cols[7]);
-                const status = clean(cols[8]);
-
-                const photoFile =
-                    photoPath.split(/[\\/]/).pop();
-
-                const today = new Date();
-
-                const verificationDate =
-                    today.toLocaleDateString();
-
-                const verificationTime =
-                    today.toLocaleTimeString();
-
-                const verificationRef =
-                    "UNIMAC-" + id;
-
-                content.innerHTML = `
-                    <img class="logo" id="logo" alt="UniMAC Logo">
-
-                    <h2>
-                        <span class="verification-check">✓</span>
-                        UNIMAC STAFF VERIFIED
-                    </h2>
-
-                    <img id="staffPhoto" alt="Staff Photo">
-
-                    <h3>${fullName}</h3>
-
-                    <div class="info-block">
-                        <div class="info-label">Staff ID</div>
-                        <div class="info-value">${id}</div>
-                    </div>
-
-                    <div class="info-block">
-                        <div class="info-label">Institute</div>
-                        <div class="info-value">${institute}</div>
-                    </div>
-
-                    <div class="info-block">
-                        <div class="info-label">Campus</div>
-                        <div class="info-value">${campus || "N/A"}</div>
-                    </div>
-
-                    <div class="info-block">
-                        <div class="info-label">Department</div>
-                        <div class="info-value">${department}</div>
-                    </div>
-
-                    <div class="info-block">
-                        <div class="info-label">Designation</div>
-                        <div class="info-value">${designation || "N/A"}</div>
-                    </div>
-
-                    <div class="info-block">
-                        <div class="info-label">Status</div>
-                        <div class="active">${status}</div>
-                    </div>
-
-                    <div class="info-block">
-                        <div class="info-label">Verified On</div>
-                        <div class="info-value">${verificationDate}</div>
-                    </div>
-
-                    <div class="info-block">
-                        <div class="info-label">Verified At</div>
-                        <div class="info-value">${verificationTime}</div>
-                    </div>
-
-                    <div class="info-block">
-                        <div class="info-label">Verification Reference</div>
-                        <div class="info-value">${verificationRef}</div>
-                    </div>
-
-                    <div class="button-container">
-
-                        <button class="action-btn print-btn"
-                                onclick="window.print()">
-                            Print Profile
-                        </button>
-
-                        <button class="action-btn back-btn"
-                                onclick="history.back()">
-                            Back
-                        </button>
-
-                    </div>
-
-                    <div class="footer">
-                        <strong>
-                            UniMAC Staff Digital Verification System
-                        </strong>
-                        <br>
-                        ICT Directorate
-                        <br>
-                        University of Media, Arts and Communication (UniMAC)
-                        <br><br>
-                        This profile is generated from the official UniMAC Staff Database.
-                    </div>
-                `;
-
-                document.getElementById("logo").src =
-                    "UniMAC_Images/unimac-logo.png";
-
-                document.getElementById("staffPhoto").src =
-                    "ID_Photos/" + photoFile;
-
-                return;
+            if (char === '\r' && next === '\n') {
+                i++;
             }
+
+            row.push(value);
+
+            if (row.length > 1 || row[0] !== "") {
+                rows.push(row);
+            }
+
+            row = [];
+            value = "";
+
+        } else {
+
+            value += char;
         }
-
-        content.innerHTML = `
-            <h3>Staff Record Not Found</h3>
-            <p>The supplied Staff ID does not exist in the database.</p>
-        `;
-
-    } catch (error) {
-
-        console.error(error);
-
-        content.innerHTML = `
-            <h3>Error Loading Staff Data</h3>
-            <p>${error.message}</p>
-        `;
     }
+
+    row.push(value);
+
+    if (row.length) {
+        rows.push(row);
+    }
+
+    return rows;
 }
 
-loadProfile();
+const data = parseCSV(csvText);
+
+const headers = data[0].map(h => h.trim());
+
+for (let i = 1; i < data.length; i++) {
+
+    const row = data[i];
+
+    const record = {};
+
+    headers.forEach((h, index) => {
+        record[h] = (row[index] || "").trim();
+    });
+
+    const id = record["Staff_ID"];
+
+    if (id === staffId.trim()) {
+
+        const fullName   = record["Full_Name"];
+        const photoPath  = record["Photo_Path"];
+        const institute  = record["Institute"];
+        const campus     = record["Campus"];
+        const department = record["Department"];
+        const designation= record["Designation"];
+        const status     = record["Status"];
